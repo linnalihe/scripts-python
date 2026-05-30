@@ -3,7 +3,22 @@ import re
 import json
 import shutil
 import subprocess
+import glob
 from datetime import datetime
+
+try:
+    import readline
+
+    def _path_completer(text, state):
+        matches = glob.glob(os.path.expanduser(text) + "*")
+        matches = [m + "/" if os.path.isdir(m) else m for m in matches]
+        return matches[state] if state < len(matches) else None
+
+    readline.set_completer(_path_completer)
+    readline.set_completer_delims(" \t\n;")
+    readline.parse_and_bind("tab: complete")
+except ImportError:
+    pass
 from PIL import Image
 from PIL.ExifTags import TAGS
 
