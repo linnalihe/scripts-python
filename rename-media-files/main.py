@@ -16,7 +16,11 @@ try:
 
     readline.set_completer(_path_completer)
     readline.set_completer_delims(" \t\n;")
-    readline.parse_and_bind("tab: complete")
+    # macOS uses libedit which requires a different binding
+    if "libedit" in getattr(readline, "__doc__", ""):
+        readline.parse_and_bind("bind ^I rl_complete")
+    else:
+        readline.parse_and_bind("tab: complete")
 except ImportError:
     pass
 from PIL import Image
