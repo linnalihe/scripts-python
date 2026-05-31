@@ -209,6 +209,8 @@ for filename in files:
     if match:
         name = match.group(2)
 
+    name = name.replace(" ", "-")
+
     # Gather metadata and rename
     if ext_lower in EXIFTOOL_EXTS:
         try:
