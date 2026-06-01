@@ -42,6 +42,14 @@ def extract_zip(zip_path, dry_run):
 
     try:
         with zipfile.ZipFile(zip_path, "r") as zf:
+            # Guard against zip slip: a crafted zip can contain entries with '..'
+            # paths that would write files outside the target folder. Validate all
+            # members up front before extracting anything.
+            target_real = os.path.realpath(target) + os.sep
+            for member in zf.infolist():
+                member_path = os.path.realpath(os.path.join(target, member.filename))
+                if not (member_path + os.sep).startswith(target_real):
+                    raise Exception(f"unsafe path in zip entry: {member.filename}")
             zf.extractall(target)
         print(f"  EXTRACTED: {os.path.basename(zip_path)}\n          →  {os.path.relpath(target, parent)}/\n")
         return True
