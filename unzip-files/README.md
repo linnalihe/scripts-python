@@ -1,6 +1,6 @@
 # unzip-files
 
-Recursively finds all `.zip` files inside a directory and extracts each one to a subfolder of the same name.
+Scans a directory for `.zip` files and extracts each one to a subfolder of the same name. The script extracts one level only — if a zip contains another zip inside it, the inner zip will not be extracted automatically.
 
 Example: `documents/archive.zip` → `documents/archive/`
 
@@ -59,4 +59,4 @@ Done! 3/3 zip file(s) extracted.
 - Always run with dry run first to confirm the script has found the right zip files before extracting.
 - If a zip file is corrupt or is not a valid zip, the script will skip it with a warning and continue.
 - If the target folder already exists, the script will create a new folder with a numeric suffix (e.g. `archive-1/`) rather than overwriting anything.
-- The script only processes zip files found in the initial scan. If a zip contains another zip inside it, the inner zip will not be extracted automatically — run the script again after the first extraction to catch it.
+- The script only extracts one level. If a zip contains another zip inside it, the inner zip will appear as a file in the extracted folder but will not be extracted automatically. Run the script again on the same folder to extract it.
