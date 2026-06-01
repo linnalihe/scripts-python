@@ -22,9 +22,9 @@ except ImportError:
     pass
 
 
-def replace_spaces(name, sep):
-    # Replace every space in a filename or folder name with the chosen separator
-    return name.replace(" ", sep)
+def normalize_name(name, sep):
+    # Replace every space with the chosen separator and lowercase the result
+    return name.replace(" ", sep).lower()
 
 
 def safe_rename(src, dst, dry_run):
@@ -71,10 +71,11 @@ dry_run = input("Dry run? (Y/n): ").strip().lower() != "n"
 renames = []
 for dirpath, dirnames, filenames in os.walk(folder, topdown=False):
     for filename in filenames:
-        if " " in filename:
+        if " " in filename or filename != filename.lower():
             renames.append(os.path.join(dirpath, filename))
     # Exclude the root folder itself — only rename entries inside it
-    if dirpath != folder and " " in os.path.basename(dirpath):
+    base = os.path.basename(dirpath)
+    if dirpath != folder and (" " in base or base != base.lower()):
         renames.append(dirpath)
 
 # Count files vs folders before any renaming happens
@@ -82,7 +83,7 @@ files_count = sum(1 for p in renames if os.path.isfile(p))
 dirs_count = sum(1 for p in renames if os.path.isdir(p))
 
 if not renames:
-    print("\nNo files or folders with spaces found.")
+    print("\nNo files or folders need renaming.")
     exit()
 
 print(f"\nFound {files_count} file(s) and {dirs_count} folder(s) with spaces.\n")
@@ -91,7 +92,7 @@ print(f"\nFound {files_count} file(s) and {dirs_count} folder(s) with spaces.\n"
 for path in renames:
     parent = os.path.dirname(path)
     old_name = os.path.basename(path)
-    new_name = replace_spaces(old_name, sep)
+    new_name = normalize_name(old_name, sep)
     new_path = os.path.join(parent, new_name)
     safe_rename(path, new_path, dry_run)
 
