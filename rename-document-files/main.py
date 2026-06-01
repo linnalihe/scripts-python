@@ -1,6 +1,8 @@
 import os
 import glob
 
+# Enable tab-completion for folder path input.
+# readline is not available on all platforms, so we fall back silently if missing.
 try:
     import readline
 
@@ -11,6 +13,7 @@ try:
 
     readline.set_completer(_path_completer)
     readline.set_completer_delims(" \t\n;")
+    # macOS uses libedit which requires a different binding
     if "libedit" in getattr(readline, "__doc__", ""):
         readline.parse_and_bind("bind ^I rl_complete")
     else:
@@ -20,12 +23,15 @@ except ImportError:
 
 
 def replace_spaces(name, sep):
+    # Replace every space in a filename or folder name with the chosen separator
     return name.replace(" ", sep)
 
 
 def safe_rename(src, dst, dry_run):
+    # Skip if the name is already correct
     if src == dst:
         return dst
+    # If the target name already exists, append a numeric suffix to avoid overwriting
     if os.path.exists(dst):
         base, ext = os.path.splitext(dst)
         suffix = 1
@@ -40,8 +46,9 @@ def safe_rename(src, dst, dry_run):
     return dst
 
 
-# --- Main ---
+# --- Collect inputs ---
 folder = input("Folder path (or Enter for current dir): ").strip() or "."
+# Resolve ~ and any relative path components to an absolute path
 folder = os.path.realpath(os.path.expanduser(folder))
 if not os.path.isdir(folder):
     print(f"Error: '{folder}' is not a valid directory.")
@@ -49,21 +56,28 @@ if not os.path.isdir(folder):
 
 sep_input = input("Replacement character for spaces (or Enter for '_'): ").strip()
 sep = sep_input if sep_input else "_"
+# '/' is a path separator and '\0' is a null byte — both are invalid in Linux filenames
 if "/" in sep or "\0" in sep:
     print("Error: separator cannot contain '/' or a null byte.")
     exit(1)
 
+# Default to dry run so the user can preview changes before applying them
 dry_run = input("Dry run? (Y/n): ").strip().lower() != "n"
 
-# Collect all entries depth-first (topdown=False ensures children are renamed before parents)
+# --- Build the rename list ---
+# Walk the directory tree bottom-up (topdown=False) so that files are always
+# added before their containing folder. This ensures we rename files using the
+# original folder path, then rename the folder itself — avoiding stale paths.
 renames = []
 for dirpath, dirnames, filenames in os.walk(folder, topdown=False):
     for filename in filenames:
         if " " in filename:
             renames.append(os.path.join(dirpath, filename))
+    # Exclude the root folder itself — only rename entries inside it
     if dirpath != folder and " " in os.path.basename(dirpath):
         renames.append(dirpath)
 
+# Count files vs folders before any renaming happens
 files_count = sum(1 for p in renames if os.path.isfile(p))
 dirs_count = sum(1 for p in renames if os.path.isdir(p))
 
@@ -73,6 +87,7 @@ if not renames:
 
 print(f"\nFound {files_count} file(s) and {dirs_count} folder(s) with spaces.\n")
 
+# --- Perform renames ---
 for path in renames:
     parent = os.path.dirname(path)
     old_name = os.path.basename(path)
