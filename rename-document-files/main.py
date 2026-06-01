@@ -49,6 +49,9 @@ if not os.path.isdir(folder):
 
 sep_input = input("Replacement character for spaces (or Enter for '_'): ").strip()
 sep = sep_input if sep_input else "_"
+if "/" in sep or "\0" in sep:
+    print("Error: separator cannot contain '/' or a null byte.")
+    exit(1)
 
 dry_run = input("Dry run? (Y/n): ").strip().lower() != "n"
 
