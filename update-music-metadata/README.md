@@ -56,4 +56,5 @@ Done: 1 updated, 0 error(s).
 
 - Only MP3 files are supported.
 - Files with no existing ID3 header are handled — tags are created from scratch.
+- Writes are atomic: each file is written to a temp file first, then renamed over the original. If the process is interrupted mid-write (crash, disk full, etc.), the original file is left untouched.
 - If a file fails to update (e.g. permissions error), it is skipped and counted in the error total; other files still process.

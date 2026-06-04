@@ -1,6 +1,8 @@
 import argparse
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 # mutagen is the only third-party dependency; fail early with a clear message
@@ -39,7 +41,19 @@ def update_file(path: Path, updates: dict[str, str]) -> None:
         tags[frame_id] = frame_cls(encoding=3, text=value)
         changes.append((field, old or "(none)", value))
 
-    tags.save(path)
+    # Write to a temp file in the same directory, then atomically rename over the
+    # original. This ensures a crash or disk-full error during the write leaves
+    # the original file untouched rather than partially overwritten.
+    fd, tmp_path = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    tmp = Path(tmp_path)
+    try:
+        os.close(fd)
+        shutil.copy2(path, tmp)  # copy audio data so mutagen can locate it
+        tags.save(tmp)
+        tmp.replace(path)        # atomic rename on the same filesystem
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
 
     # Print per-file change summary
     print(f"{path.name}")
