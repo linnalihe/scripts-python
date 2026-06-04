@@ -3,52 +3,65 @@ import os
 import sys
 from pathlib import Path
 
+# mutagen is the only third-party dependency; fail early with a clear message
+# if it isn't installed rather than crashing mid-run
 try:
     from mutagen.id3 import ID3, TIT2, TPE1, TALB, TDRC, TRCK, TCON, ID3NoHeaderError
 except ImportError:
     print("Error: mutagen is not installed. Run: pip install mutagen")
     sys.exit(1)
 
+# Maps each CLI flag name to its ID3 frame ID and the mutagen class used to
+# write it. Adding support for a new tag only requires a new entry here.
 TAG_MAP = {
-    "title":  ("TIT2", TIT2),
-    "artist": ("TPE1", TPE1),
-    "album":  ("TALB", TALB),
-    "year":   ("TDRC", TDRC),
-    "track":  ("TRCK", TRCK),
-    "genre":  ("TCON", TCON),
+    "title":  ("TIT2", TIT2),   # song title
+    "artist": ("TPE1", TPE1),   # lead performer / artist
+    "album":  ("TALB", TALB),   # album name
+    "year":   ("TDRC", TDRC),   # recording year
+    "track":  ("TRCK", TRCK),   # track number (e.g. "3" or "3/12")
+    "genre":  ("TCON", TCON),   # genre string
 }
 
 
 def update_file(path: Path, updates: dict[str, str]) -> None:
+    # Load existing ID3 tags; if the file has no ID3 header at all, start fresh
     try:
         tags = ID3(path)
     except ID3NoHeaderError:
         tags = ID3()
 
+    # Apply each requested update, recording the before/after values for the summary
     changes = []
     for field, value in updates.items():
         frame_id, frame_cls = TAG_MAP[field]
         old = str(tags.get(frame_id, "")).strip()
+        # encoding=3 means UTF-8
         tags[frame_id] = frame_cls(encoding=3, text=value)
         changes.append((field, old or "(none)", value))
 
     tags.save(path)
 
+    # Print per-file change summary
     print(f"{path.name}")
     for field, old, new in changes:
         print(f"  {field}: {old!r} -> {new!r}")
 
 
 def collect_mp3s(path: Path) -> list[Path]:
+    # Recurse into subdirectories so --dir works on nested album folders
     return sorted(path.rglob("*.mp3"))
 
 
 def main():
+    # --- Argument parsing ---
     parser = argparse.ArgumentParser(description="Batch-update ID3 metadata tags on MP3 files.")
+
+    # --file and --dir are mutually exclusive; exactly one is required
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--file", metavar="FILE", help="Single MP3 file to update")
-    source.add_argument("--dir",  metavar="DIR",  help="Directory of MP3 files to update")
+    source.add_argument("--dir",  metavar="DIR",  help="Directory of MP3 files to update (recursive)")
 
+    # All tag flags are optional; omitted ones are left unchanged on the file
     parser.add_argument("--artist", metavar="ARTIST")
     parser.add_argument("--album",  metavar="ALBUM")
     parser.add_argument("--title",  metavar="TITLE")
@@ -58,6 +71,7 @@ def main():
 
     args = parser.parse_args()
 
+    # Build a dict of only the tags the user actually passed
     updates = {
         field: getattr(args, field)
         for field in TAG_MAP
@@ -67,6 +81,7 @@ def main():
     if not updates:
         parser.error("Provide at least one tag to update (--artist, --album, --title, --year, --track, --genre).")
 
+    # --- Resolve input files ---
     if args.file:
         target = Path(args.file)
         if not target.is_file():
@@ -83,6 +98,7 @@ def main():
             print(f"No MP3 files found in {args.dir}")
             sys.exit(0)
 
+    # --- Process files and print summary ---
     updated = 0
     errors = 0
     for mp3 in files:
